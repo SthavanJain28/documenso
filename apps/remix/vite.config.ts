@@ -84,6 +84,10 @@ export default defineConfig({
         __dirname,
         '../../node_modules/.prisma/client/index-browser.js',
       ),
+      '@documenso/prisma/generated': path.resolve(
+        __dirname,
+        '../../packages/prisma/generated',
+      ),
       canvas: path.resolve(__dirname, './app/types/empty-module.ts'),
     },
   },

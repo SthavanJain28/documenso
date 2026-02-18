@@ -1,3 +1,4 @@
+import type { GeminiImageTransform } from '../../../../utils/images/resize-image-to-gemini-image';
 import type { DetectedField } from './schema';
 import type { NormalizedField, RecipientContext } from './types';
 
@@ -72,20 +73,45 @@ export const resolveRecipientFromKey = (recipientKey: string, recipients: Recipi
 };
 
 /**
- * Convert AI's 0-1000 bounding box to our 0-100 percentage format.
+ * Convert AI's 0-1000 bounding box (on the padded square canvas) back to
+ * 0-100 percentage coordinates relative to the original un-padded page.
+ *
+ * resizeImageToGeminiImage fits the page into a `size x size` square with
+ * centred padding (offsetX, offsetY).  The AI sees the padded canvas, so its
+ * coordinates must be un-padded before being expressed as a page percentage.
  */
-export const normalizeDetectedField = (field: DetectedField): NormalizedField => {
+export const normalizeDetectedField = (
+  field: DetectedField,
+  transform: GeminiImageTransform,
+): NormalizedField => {
   const { box2d } = field;
 
   const [yMin, xMin, yMax, xMax] = box2d;
 
+  const { size, resizedWidth, resizedHeight, offsetX, offsetY } = transform;
+
+  // Un-pad: shift origin to the top-left corner of the actual page content
+  // within the padded canvas (values in 0-size space).
+  const contentXMin = xMin - (offsetX / size) * 1000;
+  const contentYMin = yMin - (offsetY / size) * 1000;
+  const contentXMax = xMax - (offsetX / size) * 1000;
+  const contentYMax = yMax - (offsetY / size) * 1000;
+
+  // Width of the actual page content in the 0-1000 canvas space
+  const contentW = (resizedWidth / size) * 1000;
+  const contentH = (resizedHeight / size) * 1000;
+
+  // Convert to 0-100 percentage of the original page, clamped to valid range
+  const toPercent = (value: number, total: number) =>
+    Math.min(100, Math.max(0, (value / total) * 100));
+
   return {
     type: field.type,
     recipientKey: field.recipientKey,
-    positionX: xMin / 10,
-    positionY: yMin / 10,
-    width: (xMax - xMin) / 10,
-    height: (yMax - yMin) / 10,
+    positionX: toPercent(contentXMin, contentW),
+    positionY: toPercent(contentYMin, contentH),
+    width: toPercent(contentXMax - contentXMin, contentW),
+    height: toPercent(contentYMax - contentYMin, contentH),
     confidence: field.confidence,
   };
 };

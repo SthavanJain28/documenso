@@ -167,17 +167,19 @@ export const detectFieldsFromPdf = async ({
         fields: fieldsOnPage,
       });
 
-      const rawFields = await detectFieldsFromPage({
+      const { rawFields, transform } = await detectFieldsFromPage({
         image: maskedImage,
         pageNumber: page.pageNumber,
         recipients,
         context,
       });
 
-      // Convert bounding boxes to normalized positions and add page number
+      // Convert bounding boxes to normalized positions and add page number.
+      // Pass transform so the padding added by resizeImageToGeminiImage is
+      // correctly reversed before expressing coordinates as page percentages.
       const normalizedFields = rawFields.map(
         (field): NormalizedFieldWithPage => ({
-          ...normalizeDetectedField(field),
+          ...normalizeDetectedField(field, transform),
           pageNumber: page.pageNumber,
         }),
       );
@@ -251,8 +253,9 @@ const detectFieldsFromPage = async ({
   recipients,
   context,
 }: DetectFieldsFromPageOptions) => {
-  // Resize to 1000x1000 for consistent coordinate mapping
-  const resizedImage = await resizeImageToGeminiImage({ image });
+  // Resize to 1000x1000 square with padding to preserve aspect ratio.
+  // The transform records offsetX/offsetY so we can un-pad AI coordinates later.
+  const { image: resizedImage, transform } = await resizeImageToGeminiImage({ image });
 
   // Build messages array
   const messages: Parameters<typeof generateObject>[0]['messages'] = [
@@ -294,15 +297,15 @@ const detectFieldsFromPage = async ({
     providerOptions: {
       google: {
         thinkingConfig: {
-          thinkingLevel: 'low',
+          thinkingBudget: 8000,
         },
       },
     },
   });
 
   if (!result.object) {
-    return [];
+    return { rawFields: [], transform };
   }
 
-  return result.object.fields ?? [];
+  return { rawFields: result.object.fields ?? [], transform };
 };

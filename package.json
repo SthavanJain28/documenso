@@ -39,7 +39,10 @@
     "make:version": "npm version --workspace @documenso/remix --include-workspace-root --no-git-tag-version -m \"v%s\"",
     "translate": "npm run translate:extract && npm run translate:compile",
     "translate:extract": "lingui extract --clean",
-    "translate:compile": "lingui compile"
+    "translate:compile": "lingui compile",
+    "parse-document": "npm run with:env -- npx tsx scripts/parse-document-standalone.ts",
+    "parse-document-visual": "npm run with:env -- npx tsx scripts/parse-document-visual.ts",
+    "parse-document-pdf": "npm run with:env -- npx tsx scripts/parse-document-pdf.ts"
   },
   "packageManager": "npm@10.7.0",
   "engines": {
@@ -84,6 +87,7 @@
     "zod-prisma-types": "3.3.5"
   },
   "dependencies": {
+    "@ai-sdk/google": "^2.0.44",
     "@ai-sdk/google-vertex": "3.0.81",
     "@documenso/prisma": "*",
     "@libpdf/core": "^0.2.5",
